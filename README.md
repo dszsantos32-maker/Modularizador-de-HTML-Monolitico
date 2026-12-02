@@ -33,7 +33,7 @@ Este proyecto resuelve ese salto: toma tu documento HTML monolítico, utiliza un
 
 ## Autoría y créditos
 
-Creado y mantenido por **[Tu Nombre o Usuario de GitHub]**.  
+Creado y mantenido por **dszsantos32-maker**.  
 Si utilizas, adaptas o compartes este proyecto, agradezco que mantengas la atribución correspondiente.
 
 ## Licencia
