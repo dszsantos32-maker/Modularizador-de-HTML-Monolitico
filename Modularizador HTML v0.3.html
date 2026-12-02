@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modularizador de HTML Monolítico</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            bg: '#0b0e14',
+            surface: '#121722',
+            surface2: '#182030',
+            border: '#252f42',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { background: #0b0e14; color: #e6edf7; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0b0e14; }
+    ::-webkit-scrollbar-thumb { background: #263147; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <!-- Barra superior -->
+  <header class="border-b border-border bg-surface/90 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+        <div>
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight leading-tight">Modularizador de HTML Monolítico</h1>
+          <p class="text-[11px] text-slate-400">Solo HTML monolítico · Árbol por defecto incluido · Generación automática de archivos</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnModularize" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-400 hover:bg-sky-300 text-slate-950 transition cursor-pointer">
+          Modularizar y generar
+        </button>
+        <button id="btnDownloadZip" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-surface2 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 transition cursor-pointer">
+          Descargar proyecto (.zip)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+    <!-- Reglas claras de entrada -->
+    <div class="rounded-xl bg-surface2/70 border border-sky-500/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      <div class="space-y-0.5">
+        <p class="font-medium text-sky-300">Regla de entrada: solo se aceptan archivos o código HTML monolítico.</p>
+        <p class="text-slate-400 text-[11px]">
+          Ya incluimos un <strong class="text-slate-200">árbol de carpetas por defecto</strong> para empezar sin perder tiempo. Separa automáticamente HTML, estilos (<code class="text-slate-300">&lt;style&gt;</code>) y scripts (<code class="text-slate-300">&lt;script&gt;</code>) en archivos listos para seguir creciendo.
+        </p>
+      </div>
+      <span class="mono text-[11px] px-2.5 py-1 rounded-md bg-bg border border-border text-amber-300 shrink-0 self-start sm:self-center">
+        Árbol por defecto activo
+      </span>
+    </div>
+
+    <!-- Entradas: HTML Monolítico + Árbol por defecto (editable) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- HTML Monolítico -->
+      <div class="lg:col-span-7 rounded-xl bg-surface border border-border flex flex-col overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-border bg-surface2/60 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-sky-300">1. HTML monolítico (solo .html / documento HTML)</span>
+          <div class="flex items-center gap-2">
+            <label class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-bg hover:bg-slate-800 border border-border cursor-pointer transition">
+              Subir .html
+              <input id="htmlFileInput" type="file" accept=".html,.htm,text/html" class="hidden" />
+            </label>
+            <button id="btnClearHtml" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-bg hover:bg-rose-950/50 text-slate-300 hover:text-rose-200 border border-border transition cursor-pointer">
+              Limpiar
+            </button>
+          </div>
+        </div>
+        <textarea
+          id="htmlInput"
+          rows="12"
+          spellcheck="false"
+          placeholder="Pega o sube aquí tu HTML monolítico completo (&lt;!DOCTYPE html&gt; ... &lt;style&gt; ... &lt;script&gt; ... &lt;/html&gt;)..."
+          class="mono w-full flex-1 bg-bg p-3.5 text-xs leading-relaxed text-slate-200 placeholder-slate-600 focus:outline-none resize-y"
+        ></textarea>
+      </div>
+
+      <!-- Árbol por defecto -->
+      <div class="lg:col-span-5 rounded-xl bg-surface border border-border flex flex-col overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-border bg-surface2/60 flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-amber-300">2. Árbol de carpetas (por defecto)</span>
+          <button id="btnResetTree" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-bg hover:bg-slate-800 text-slate-300 border border-border transition cursor-pointer">
+            Restaurar defecto
+          </button>
+        </div>
+        <textarea
+          id="treeInput"
+          rows="12"
+          spellcheck="false"
+          class="mono w-full flex-1 bg-bg p-3.5 text-xs leading-relaxed text-slate-200 focus:outline-none resize-y"
+        ></textarea>
+      </div>
+    </section>
+
+    <!-- Salida: Árbol generado + Editor/Descarga por archivo -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div class="lg:col-span-4 rounded-xl bg-surface border border-border p-3.5 space-y-2">
+        <div class="flex items-center justify-between pb-2 border-b border-border">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Archivos generados</h2>
+          <span id="fileStats" class="mono text-[11px] text-slate-400">0 archivos</span>
+        </div>
+        <div id="treePreview" class="space-y-1 max-h-[500px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <div id="editorPanel" class="lg:col-span-8 rounded-xl bg-surface border border-border overflow-hidden"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden px-3.5 py-2 rounded-lg bg-surface2 border border-sky-400/40 text-xs text-slate-100 shadow-lg"></div>
+
+  <script>
+    const DEFAULT_TREE = `proyecto/
+├── index.html
+├── assets/
+│   └── css/
+│       └── styles.css
+└── src/
+    └── main.js`;
+
+    const state = {
+      root: null,
+      nodesById: new Map(),
+      files: [],
+      selectedId: null,
+      expandedIds: new Set(),
+    };
+
+    const htmlInput = document.getElementById('htmlInput');
+    const treeInput = document.getElementById('treeInput');
+    const treePreview = document.getElementById('treePreview');
+    const editorPanel = document.getElementById('editorPanel');
+    const fileStats = document.getElementById('fileStats');
+
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getExt(name = '') {
+      const idx = name.lastIndexOf('.');
+      return idx > 0 ? name.slice(idx + 1).toLowerCase() : '';
+    }
+
+    function isMonolithicHtml(text = '') {
+      const trimmed = text.trim();
+      if (!trimmed) return false;
+      return /<!doctype\s+html|<html\b|<head\b|<body\b|<style\b|<script\b/i.test(trimmed);
+    }
+
+    function parseTree(rawText) {
+      const lines = (rawText || '')
+        .split(/\r?\n/)
+        .filter((l) => l.trim() && !l.trim().startsWith('```'));
+
+      const entries = [];
+      for (const line of lines) {
+        const cleanLine = line.replace(/\s+#[^#]*$/, '');
+        const connMatch = cleanLine.match(/^(.*?)(?:├──|└──)\s*(.+)$/);
+        let col = 0;
+        let name = '';
+
+        if (connMatch) {
+          col = connMatch[1].replace(/\t/g, '    ').length + 4;
+          name = connMatch[2].trim();
+        } else {
+          const indMatch = cleanLine.match(/^(\s*)(.+)$/);
+          if (!indMatch) continue;
+          col = indMatch[1].replace(/\t/g, '  ').length;
+          name = indMatch[2].trim();
+        }
+
+        if (!name) continue;
+        const isFolder = name.endsWith('/') || name.endsWith('\\');
+        const cleanName = name.replace(/[\\/]+$/, '');
+        if (!cleanName) continue;
+
+        entries.push({ col, name: cleanName, isFolder });
+      }
+
+      if (!entries.length) return null;
+
+      let seq = 1;
+      const makeNode = (entry, parentPath) => {
+        const path = parentPath ? `${parentPath}/${entry.name}` : entry.name;
+        return {
+          id: `node-${seq++}`,
+          name: entry.isFolder ? `${entry.name}/` : entry.name,
+          rawName: entry.name,
+          path,
+          type: entry.isFolder ? 'folder' : 'file',
+          ext: entry.isFolder ? '' : getExt(entry.name),
+          content: '',
+          children: [],
+        };
+      };
+
+      const root = makeNode(entries[0], '');
+      const stack = [{ col: entries[0].col, node: root }];
+
+      for (let i = 1; i < entries.length; i++) {
+        const cur = entries[i];
+        while (stack.length > 1 && cur.col <= stack[stack.length - 1].col) {
+          stack.pop();
+        }
+        const parent = stack[stack.length - 1].node;
+        if (parent.type !== 'folder') {
+          parent.type = 'folder';
+          parent.name = `${parent.rawName}/`;
+        }
+        const child = makeNode(cur, parent.path);
+        parent.children.push(child);
+        stack.push({ col: cur.col, node: child });
+      }
+
+      return root;
+    }
+
+    function indexTree(root) {
+      state.root = root;
+      state.nodesById.clear();
+      state.files = [];
+      state.expandedIds.clear();
+
+      if (!root) {
+        state.selectedId = null;
+        return;
+      }
+
+      const walk = (node) => {
+        state.nodesById.set(node.id, node);
+        if (node.type === 'folder') {
+          state.expandedIds.add(node.id);
+          node.children.forEach(walk);
+        } else {
+          state.files.push(node);
+        }
+      };
+      walk(root);
+
+      if (!state.nodesById.has(state.selectedId) || state.nodesById.get(state.selectedId).type !== 'file') {
+        state.selectedId = state.files.find((f) => f.rawName === 'index.html')?.id || state.files[0]?.id || null;
+      }
+    }
+
+    function relativeHref(fromFile, toFile) {
+      const fromParts = fromFile.path.split('/').slice(0, -1);
+      const toParts = toFile.path.split('/');
+      let i = 0;
+      while (i < fromParts.length && i < toParts.length - 1 && fromParts[i] === toParts[i]) {
+        i++;
+      }
+      const up = fromParts.length - i;
+      const down = toParts.slice(i).join('/');
+      return (up > 0 ? '../'.repeat(up) : './') + down;
+    }
+
+    /**
+     * Extrae CSS (<style>) y JS (<script>) del HTML monolítico, genera el HTML limpio
+     * con enlaces a los archivos generados y reparte todo en los archivos del árbol.
+     */
+    function modularizeHtml() {
+      const rawHtml = htmlInput.value || '';
+      if (!rawHtml.trim()) {
+        showToast('Pega o sube un HTML monolítico primero');
+        return;
+      }
+
+      if (!isMonolithicHtml(rawHtml)) {
+        showToast('Solo se aceptan documentos o fragmentos HTML monolíticos');
+        return;
+      }
+
+      const activeTreeText = (treeInput.value || '').trim() || DEFAULT_TREE;
+      if (!treeInput.value.trim()) {
+        treeInput.value = DEFAULT_TREE;
+      }
+
+      const root = parseTree(activeTreeText);
+      indexTree(root);
+
+      if (!state.files.length) {
+        showToast('El árbol no contiene archivos destino');
+        render();
+        return;
+      }
+
+      const styles = [];
+      const styleRegex = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+      let sm;
+      while ((sm = styleRegex.exec(rawHtml)) !== null) {
+        if (sm[1].trim()) styles.push(sm[1].trim());
+      }
+
+      const scripts = [];
+      const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+      let scm;
+      while ((scm = scriptRegex.exec(rawHtml)) !== null) {
+        const attrs = scm[1] || '';
+        const code = (scm[2] || '').trim();
+        if (!/\bsrc\s*=/.test(attrs) && code) {
+          scripts.push(code);
+        }
+      }
+
+      let cleanHtml = rawHtml
+        .replace(/<style\b[^>]*>[\s\S]*?<\/style>\s*\n?/gi, '')
+        .replace(/<script\b(?![^>]*\bsrc\s*=)[^>]*>[\s\S]*?<\/script>\s*\n?/gi, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim() + '\n';
+
+      const htmlFiles = state.files.filter((f) => ['html', 'htm'].includes(f.ext));
+      const cssFiles = state.files.filter((f) => f.ext === 'css');
+      const jsFiles = state.files.filter((f) => ['js', 'mjs', 'cjs'].includes(f.ext));
+
+      const targetHtml = htmlFiles.find((f) => f.rawName === 'index.html') || htmlFiles[0];
+      const targetCss = cssFiles.find((f) => f.rawName === 'styles.css') || cssFiles[0];
+      const targetJs = jsFiles.find((f) => f.rawName === 'main.js' || f.rawName === 'app.js') || jsFiles[0];
+
+      if (targetCss && styles.length > 0) {
+        targetCss.content = styles.join('\n\n/* --- Siguiente bloque de estilos --- */\n\n') + '\n';
+      }
+
+      if (targetJs && scripts.length > 0) {
+        targetJs.content = scripts.join('\n\n// --- Siguiente bloque de script ---\n\n') + '\n';
+      }
+
+      if (targetHtml) {
+        if (targetCss && styles.length > 0) {
+          const cssHref = relativeHref(targetHtml, targetCss);
+          const linkTag = `  <link rel="stylesheet" href="${cssHref}" />`;
+          if (!cleanHtml.includes(linkTag)) {
+            if (/<\/head>/i.test(cleanHtml)) {
+              cleanHtml = cleanHtml.replace(/<\/head>/i, `${linkTag}\n</head>`);
+            } else {
+              cleanHtml = `${linkTag}\n${cleanHtml}`;
+            }
+          }
+        }
+
+        if (targetJs && scripts.length > 0) {
+          const jsSrc = relativeHref(targetHtml, targetJs);
+          const scriptTag = `  <script type="module" src="${jsSrc}"></` + `script>`;
+          if (!cleanHtml.includes(scriptTag)) {
+            if (/<\/body>/i.test(cleanHtml)) {
+              cleanHtml = cleanHtml.replace(/<\/body>/i, `${scriptTag}\n</body>`);
+            } else {
+              cleanHtml = `${cleanHtml}\n${scriptTag}\n`;
+            }
+          }
+        }
+
+        targetHtml.content = cleanHtml;
+      }
+
+      // Si hay archivos adicionales en el árbol que quedaron vacíos, dejar nota mínima útil
+      state.files.forEach((f) => {
+        if (!f.content.trim()) {
+          if (f.ext === 'css') f.content = `/* Estilos para ${f.path} */\n`;
+          else if (f.ext === 'js') f.content = `// Módulo ${f.path}\n`;
+          else if (f.ext === 'md') f.content = `# ${f.rawName}\n\nGenerado automáticamente desde HTML monolítico.\n`;
+        }
+      });
+
+      render();
+      showToast('HTML modularizado y archivos generados');
+    }
+
+    function downloadSingleFile(file) {
+      const blob = new Blob([file.content || ''], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.rawName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 400);
+    }
+
+    async function downloadProjectZip() {
+      const populated = state.files.filter((f) => f.content && f.content.trim());
+      if (!populated.length) {
+        showToast('Primero pulsa "Modularizar y generar"');
+        return;
+      }
+
+      if (typeof JSZip === 'undefined') {
+        populated.forEach((f, i) => setTimeout(() => downloadSingleFile(f), i * 150));
+        showToast('Descargando archivos generados...');
+        return;
+      }
+
+      const zip = new JSZip();
+      populated.forEach((f) => {
+        zip.file(f.path, f.content);
+      });
+
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const rootName = state.root?.rawName || 'proyecto';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${rootName}-modular.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+      showToast(`Descargado ${rootName}-modular.zip`);
+    }
+
+    function renderTree() {
+      treePreview.innerHTML = '';
+      const activeCount = state.files.filter((f) => f.content.trim()).length;
+      fileStats.textContent = `${activeCount} / ${state.files.length} archivos`;
+
+      if (!state.root) {
+        treePreview.innerHTML = `<p class="text-xs text-slate-500 py-6 text-center">Sin árbol cargado.</p>`;
+        return;
+      }
+
+      const buildNode = (node) => {
+        const wrap = document.createElement('div');
+        const isFolder = node.type === 'folder';
+        const isExpanded = state.expandedIds.has(node.id);
+        const isSelected = !isFolder && state.selectedId === node.id;
+        const hasContent = !isFolder && Boolean(node.content.trim());
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition cursor-pointer ${
+          isSelected
+            ? 'bg-sky-500/20 text-white border border-sky-400/40'
+            : 'hover:bg-surface2 text-slate-200 border border-transparent'
+        }`;
+
+        btn.innerHTML = `
+          <span class="mono truncate flex items-center gap-1.5">
+            <span class="text-[10px] text-slate-400">${isFolder ? (isExpanded ? '▾' : '▸') : '•'}</span>
+            <span class="${isFolder ? 'text-amber-300 font-medium' : 'text-slate-100'}">${escapeHtml(node.name)}</span>
+          </span>
+          ${
+            !isFolder
+              ? `<span class="w-2 h-2 rounded-full shrink-0 ${hasContent ? 'bg-emerald-400' : 'bg-slate-600'}"></span>`
+              : ''
+          }
+        `;
+
+        btn.addEventListener('click', () => {
+          if (isFolder) {
+            if (isExpanded) state.expandedIds.delete(node.id);
+            else state.expandedIds.add(node.id);
+            renderTree();
+          } else {
+            state.selectedId = node.id;
+            render();
+          }
+        });
+
+        wrap.appendChild(btn);
+
+        if (isFolder && isExpanded && node.children.length) {
+          const box = document.createElement('div');
+          box.className = 'ml-3 pl-2.5 border-l border-border mt-1 space-y-1';
+          node.children.forEach((child) => box.appendChild(buildNode(child)));
+          wrap.appendChild(box);
+        }
+
+        return wrap;
+      };
+
+      treePreview.appendChild(buildNode(state.root));
+    }
+
+    function renderEditor() {
+      const file = state.selectedId ? state.nodesById.get(state.selectedId) : null;
+      if (!file || file.type !== 'file') {
+        editorPanel.innerHTML = `<div class="p-10 text-center text-xs text-slate-500">Selecciona un archivo para ver, editar o descargar.</div>`;
+        return;
+      }
+
+      editorPanel.innerHTML = `
+        <div class="px-4 py-2.5 border-b border-border bg-surface2/60 flex items-center justify-between gap-2">
+          <span class="mono text-xs font-medium text-white truncate">${escapeHtml(file.path)}</span>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btnCopyFile" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-bg hover:bg-slate-800 border border-border cursor-pointer">Copiar</button>
+            <button id="btnSaveFile" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-400 hover:bg-sky-300 text-slate-950 cursor-pointer">Descargar archivo</button>
+          </div>
+        </div>
+        <textarea
+          id="codeEditor"
+          rows="18"
+          spellcheck="false"
+          class="mono w-full bg-bg p-3.5 text-xs leading-relaxed text-slate-100 focus:outline-none resize-y"
+        >${escapeHtml(file.content)}</textarea>
+      `;
+
+      const editor = document.getElementById('codeEditor');
+      editor.addEventListener('input', () => {
+        file.content = editor.value;
+        renderTree();
+      });
+
+      document.getElementById('btnCopyFile').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(file.content);
+        } catch {
+          editor.select();
+          document.execCommand('copy');
+        }
+        showToast(`Copiado ${file.rawName}`);
+      });
+
+      document.getElementById('btnSaveFile').addEventListener('click', () => {
+        downloadSingleFile(file);
+        showToast(`Descargado ${file.rawName}`);
+      });
+    }
+
+    function render() {
+      renderTree();
+      renderEditor();
+    }
+
+    document.getElementById('htmlFileInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!/\.(html|htm)$/i.test(file.name) && file.type && !file.type.includes('html')) {
+        showToast('Solo se aceptan archivos HTML (.html / .htm)');
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        htmlInput.value = String(reader.result || '');
+        showToast(`Cargado ${file.name}`);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btnClearHtml').addEventListener('click', () => {
+      htmlInput.value = '';
+      showToast('HTML limpiado');
+    });
+
+    document.getElementById('btnResetTree').addEventListener('click', () => {
+      treeInput.value = DEFAULT_TREE;
+      indexTree(parseTree(treeInput.value));
+      render();
+      showToast('Árbol por defecto restaurado');
+    });
+
+    treeInput.addEventListener('input', () => {
+      indexTree(parseTree(treeInput.value || DEFAULT_TREE));
+      render();
+    });
+
+    document.getElementById('btnModularize').addEventListener('click', modularizeHtml);
+    document.getElementById('btnDownloadZip').addEventListener('click', downloadProjectZip);
+
+    // Inicializar con el árbol por defecto listo
+    treeInput.value = DEFAULT_TREE;
+    indexTree(parseTree(DEFAULT_TREE));
+    render();
+  </script>
+</body>
+</html>
